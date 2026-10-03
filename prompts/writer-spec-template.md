@@ -46,6 +46,17 @@ Constant fields (must equal these values verbatim):
   related-guide links assigned in your calendar row (never link a post to itself).
 - Keyword discipline: priority keyword in the title, the first paragraph, at least
   one H2, and the description. Natural variants elsewhere. Never stuff.
+  The keyword must read as natural English in natural case: never jam the lowercase
+  keyword into a sentence or H2 ("why the elvis stamp value is pinned", "the german
+  stamps value question") — recast so it is grammatical ("why the Elvis stamp is
+  pinned to face value").
+- Never echo editorial rules into the copy. Label figures and cite sources, but never
+  write "as the site's rules require", "labelled per our policy" or similar.
+- Never describe the search results to the reader. The calendar's SERP-gap note tells
+  you WHAT to cover; sentences like "the pages that rank for this question..." are a
+  tell and must not appear.
+- Never invent first-person evidence ("this lands in our inbox weekly", "our readers
+  ask"). "In our check of the site" is fine when you actually checked.
 
 ## Factual discipline (critical)
 
