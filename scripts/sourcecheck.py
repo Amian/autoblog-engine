@@ -23,6 +23,7 @@ failure, not a skip — the whole point is to not ship broken citations.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
 import sys
@@ -107,7 +108,7 @@ def check_url(url: str, timeout=15) -> tuple[str, int | None, str]:
                 if e.code in (401, 403, 429):
                     return "blocked", e.code, "auth/bot wall"
                 return "dead", e.code, e.reason if isinstance(e.reason, str) else str(e.reason)
-            except (urllib.error.URLError, TimeoutError, ValueError) as e:
+            except (urllib.error.URLError, TimeoutError, ValueError, OSError, http.client.HTTPException) as e:
                 last = e
                 continue
         if last and method == "GET":
