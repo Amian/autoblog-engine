@@ -87,6 +87,30 @@ def redirect_drift(requested: str, final: str) -> str | None:
     return f"cited page is gone — now redirects to {where} ({final})"
 
 
+_ROOT_DEAD: dict[str, bool] = {}
+
+
+def _root_is_dead(url: str, timeout=15) -> bool:
+    """True when the cited host 404s its OWN homepage to us.
+
+    A real site never 404s "/", so that is an edge bot wall (Akamai on ftc.gov, seen
+    2026-10-09..13: every page 404s to this machine while the pages load fine elsewhere),
+    not a dead citation. Cached per host so a wall costs one extra request.
+    """
+    scheme, rest = url.split("://", 1)
+    root = f"{scheme}://{rest.split('/', 1)[0]}/"
+    if root not in _ROOT_DEAD:
+        try:
+            req = urllib.request.Request(root, method="GET", headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=timeout):
+                _ROOT_DEAD[root] = False
+        except urllib.error.HTTPError as e:
+            _ROOT_DEAD[root] = e.code == 404
+        except Exception:
+            _ROOT_DEAD[root] = False
+    return _ROOT_DEAD[root]
+
+
 def check_url(url: str, timeout=15) -> tuple[str, int | None, str]:
     """Return (status, http_code, detail). status in ok|blocked|dead."""
     host = url.split("://", 1)[-1].split("/", 1)[0].lower()
@@ -107,6 +131,8 @@ def check_url(url: str, timeout=15) -> tuple[str, int | None, str]:
                     return "blocked", e.code, "known bot-wall host"
                 if e.code in (401, 403, 429):
                     return "blocked", e.code, "auth/bot wall"
+                if e.code == 404 and _root_is_dead(url, timeout):
+                    return "blocked", e.code, "host 404s its own homepage (edge bot wall)"
                 return "dead", e.code, e.reason if isinstance(e.reason, str) else str(e.reason)
             except (urllib.error.URLError, TimeoutError, ValueError, OSError, http.client.HTTPException) as e:
                 last = e
