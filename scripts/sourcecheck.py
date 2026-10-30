@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import http.client
+import http.cookiejar
 import json
 import re
 import sys
@@ -119,7 +120,10 @@ def check_url(url: str, timeout=15) -> tuple[str, int | None, str]:
         for attempt in (1, 2):
             try:
                 req = urllib.request.Request(url, method=method, headers={"User-Agent": UA})
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                # A fresh cookie jar per attempt: some hosts (UF/IFAS, Next.js locale
+                # middleware) set a cookie on a 307 and loop forever without it.
+                opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                with opener.open(req, timeout=timeout) as resp:
                     drift = redirect_drift(url, resp.url)
                     if drift:
                         return "drifted", resp.status, drift
