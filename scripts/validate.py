@@ -86,7 +86,11 @@ def validate_post(post: Post, cfg: dict, clusters: set | None,
             warnings.append("CTA snippet is not the final content line")
 
     wc = body_word_count(body)
-    if wc < cfg["editorial"]["wordCount"]["min"]:
+    # A post that carries an interactive tool (frontmatter `tool:`) is a tool page, not an
+    # article: the tool is the content, and padding its text to an article's length is the
+    # filler the sites are meant to avoid. The minimum does not apply to it. (gempeek gold
+    # calculator, 2026-12-05.)
+    if wc < cfg["editorial"]["wordCount"]["min"] and not fm.get("tool"):
         errors.append(f"body {wc} words (min {cfg['editorial']['wordCount']['min']})")
 
     lower = body.lower()
