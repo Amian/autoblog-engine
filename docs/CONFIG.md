@@ -52,7 +52,9 @@ fields are rejected (typos should fail loudly).
     "postsPerDayMax": 1,                    // hard cap; gates enforce
     "postsPerWeek": 3,                      // hard cap per ISO week; gates enforce (default 7 = daily allowed)
     "batchTargetDays": 21,                  // days of queue a refill aims to add
-    "refillThresholdDays": 21               // refill runs only when runway drops below this
+    "refillThresholdDays": 21,              // refill runs only when runway drops below this
+    "mode": "gap",                          // calendar (default, the refill above) | gap | off
+    "gapSince": "2026-12-19"                // date gap/off took effect; older posts are grandfathered
   },
 
   "quality": {
@@ -119,3 +121,18 @@ fields are rejected (typos should fail loudly).
 - **Secrets are never in this file.** They live in the site repo's Actions secrets:
   `CLAUDE_CODE_OAUTH_TOKEN` (required), `CLOUDFLARE_DEPLOY_HOOK` (if using
   `publish.yml`), `GSC_CREDENTIALS` (optional, enables the audit).
+
+## cadence.mode: calendar, gap, off (added 2026-12-19)
+
+- `calendar` (default when unset): the refill fills a calendar of `postsPerWeek` posts
+  and `runway.py` alarms when the queue runs low.
+- `gap`: no calendar. A post is written only for a Search Console query with real
+  impressions and install or use-case intent that no page on the site answers, checked
+  against GSC when it is written, at most one per rolling 7 days. Every fact-checked post
+  dated on or after `gapSince` must carry `gap_query`, `gap_impressions` (> 0) and
+  `gap_checked` (a date at most 14 days before the post's date) in its frontmatter;
+  `validate.py` errors otherwise, and on two such posts within 7 days. `runway.py` never
+  asks for a refill or raises the runway alarm.
+- `off`: no new posts. `validate.py` errors on any fact-checked post dated on or after
+  `gapSince`; `runway.py` stays quiet.
+Drafts are never policed: holding a post as `review_state: draft` is always allowed.

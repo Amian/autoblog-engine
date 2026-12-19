@@ -12,6 +12,33 @@ workflow: `AUTOBLOG_CONFIG` (config path), `AUTOBLOG_DRY_RUN` (`true`/`false`),
 `AUTOBLOG_DAYS` (optional batch-size override), `AUTOBLOG_DRY_DATE` (first unscheduled
 date), `AUTOBLOG_BRANCH` (branch to work on).
 
+## Read first: `cadence.mode` (gap-driven trickle, 2026-12-19)
+
+Check `cadence.mode` in the config before anything else.
+
+- **`off`**: this site gets no new posts. Write nothing, change nothing, report
+  "cadence.mode off: no refill" and stop.
+- **`gap`**: there is **no calendar and no batch**. Phases 0 to 1 below are replaced by:
+  1. Read Search Console now: `python3 $AUTOBLOG_ENGINE_DIR/scripts/gsc.py report --config
+     $AUTOBLOG_CONFIG --repo . --days 90 --strict --out tmp/gsc.json`. A skipped or failed
+     read means no post.
+  2. Find at most **one** gap: a query with real impressions, install intent (A) or
+     use-case intent (B), where **no page on the site answers it** (check every page,
+     not only posts: tools, entity and data pages, the home page). Encyclopedia queries
+     (C, "how tall is X", "X history") never become posts; they go to entity or data
+     pages.
+  3. Prefer the better fix: if an existing page could answer the query (a section, a
+     re-aimed title, a tool or data page), do that instead and write no post.
+  4. Only if a post is truly the best answer: one post, dated at least 7 days after the
+     site's last fact-checked post, with frontmatter `gap_query` (the exact query),
+     `gap_impressions` (its impressions from step 1) and `gap_checked` (today's date).
+     `validate.py` fails any fact-checked post dated on or after `cadence.gapSince` that
+     lacks them, or two such posts within 7 days.
+  5. No gap found = no post. That is the normal outcome, not a failure.
+  Phases 2 onward (writing, fact-check, gates) apply to that one post unchanged.
+- **`calendar`** (or unset): the old refill below. In the app-seo-factory no site uses
+  it any more (docs/BLOG-STRATEGY.md section 0).
+
 ## Non-negotiables (from production experience)
 
 - **Best model only.** Writer and fact-check subagents run on the most capable model

@@ -89,7 +89,13 @@
         "postsPerWeek": { "type": "integer", "minimum": 1, "maximum": 7 },
         "batchTargetDays": { "type": "integer", "minimum": 7, "maximum": 62 },
         "refillThresholdDays": { "type": "integer", "minimum": 7, "maximum": 62 },
-        "enforceFrom": { "type": "string", "format": "date" }
+        "enforceFrom": { "type": "string", "format": "date" },
+        "mode": {
+          "type": "string",
+          "enum": ["calendar", "gap", "off"],
+          "description": "calendar: the old refill fills a calendar at postsPerWeek. gap: no calendar; a post only for a Search Console query with real impressions and install or use-case intent that no page answers, at most 1 per 7 days, each fact-checked post dated on/after gapSince carries gap_query, gap_impressions, gap_checked (validate.py enforces). off: no new posts; a fact-checked post dated on/after gapSince is an error."
+        },
+        "gapSince": { "type": "string", "format": "date" }
       }
     },
     "quality": {

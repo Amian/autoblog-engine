@@ -24,6 +24,14 @@ Corpus-wide:
     EVERY post in it predates enforceFrom, so a new batch cannot hide behind old
     content. Unset (the default) enforces everywhere.
   - unique slugs
+  - cadence.mode (default "calendar"). "gap" and "off" police every post that can
+    publish (review_state fact-checked) dated on or after cadence.gapSince:
+      gap: each must carry gap_query (the Search Console query it answers),
+           gap_impressions (> 0, from GSC) and gap_checked (date of that GSC read,
+           at most GAP_CHECK_MAX_AGE days before the post's date), and no two may
+           fall within 7 days of each other (at most 1 post per rolling week).
+      off: none may exist; the site gets no new posts.
+    Posts dated before gapSince are grandfathered. Drafts are never policed.
 
 Exit 0 = clean (warnings allowed), 1 = errors found, 2 = config/setup problem.
 """
@@ -38,6 +46,58 @@ sys.path.insert(0, str(Path(__file__).parent))
 from _common import Post, iter_posts, load_clusters, load_config, parse_date, today, url_pattern_regex
 
 MD_LINK_RE = re.compile(r"\]\((/[^)\s]+)\)")
+GAP_CHECK_MAX_AGE = 14  # days between the GSC read and the post's date
+GAP_FIELDS = ("gap_query", "gap_impressions", "gap_checked")
+
+
+def gap_rule_errors(posts: list, cfg: dict) -> list[str]:
+    """cadence.mode gap/off: the gap-driven trickle (decided 2026-12-19).
+
+    No calendar refills. A post exists only for a real Search Console gap, checked
+    against GSC when it was written, at most one per rolling 7 days; "off" sites get
+    no new posts at all.
+    """
+    mode = cfg["cadence"].get("mode") or "calendar"
+    if mode == "calendar":
+        return []
+    since_raw = cfg["cadence"].get("gapSince")
+    if not since_raw:
+        return [f"cadence.mode={mode!r} needs cadence.gapSince (the date the rule took effect)"]
+    since = parse_date(since_raw)
+    live = sorted((p for p in posts
+                   if p.date >= since and p.fm.get("review_state") == "fact-checked"),
+                  key=lambda p: p.date)
+    errors: list[str] = []
+    if mode == "off":
+        for p in live:
+            errors.append(f"{p.path.name}: cadence.mode is 'off' (no new posts on this site "
+                          f"since {since}); set review_state: draft")
+        return errors
+    for p in live:
+        missing = [f for f in GAP_FIELDS if p.fm.get(f) in (None, "", [])]
+        if missing:
+            errors.append(f"{p.path.name}: gap mode needs Search Console evidence in frontmatter: "
+                          f"missing {', '.join(missing)}")
+            continue
+        try:
+            impr = int(str(p.fm["gap_impressions"]).replace(",", ""))
+        except ValueError:
+            impr = 0
+        if impr <= 0:
+            errors.append(f"{p.path.name}: gap_impressions must be a positive number from GSC")
+        try:
+            checked = parse_date(p.fm["gap_checked"])
+        except ValueError:
+            errors.append(f"{p.path.name}: unparseable gap_checked {p.fm['gap_checked']!r}")
+            continue
+        if (p.date - checked).days > GAP_CHECK_MAX_AGE:
+            errors.append(f"{p.path.name}: gap_checked {checked} is more than {GAP_CHECK_MAX_AGE} "
+                          f"days before the post date {p.date}; re-check the gap in GSC")
+    for a, b in zip(live, live[1:]):
+        if (b.date - a.date).days < 7:
+            errors.append(f"gap mode allows 1 post per 7 days: {a.path.name} ({a.date}) and "
+                          f"{b.path.name} ({b.date})")
+    return errors
 
 
 def body_word_count(body: str) -> int:
@@ -201,6 +261,9 @@ def main() -> int:
                 print(f"ERROR week {wk[0]}-W{wk[1]:02d}: {len(names)} posts in one week "
                       f"(max {week_cap}): {', '.join(sorted(names))}")
                 total_errors += 1
+    for e in gap_rule_errors(posts, cfg):
+        print(f"ERROR {e}")
+        total_errors += 1
     seen: dict = {}
     for p in posts:
         if p.slug and p.slug in seen:

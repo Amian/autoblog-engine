@@ -1,5 +1,9 @@
 # Topic research → publishing calendar (the method)
 
+> **Gap mode (2026-12-19).** When `cadence.mode` is `gap`, this calendar method is not
+> used: there is no calendar. A post is picked from one Search Console gap at a time, as
+> `refill.md` ("Read first: cadence.mode") describes. When it is `off`, nothing is picked.
+
 The calendar is where traffic is won or lost; everything downstream is mechanical.
 The subject-matter territory comes from `editorial.archetypes` in the site config —
 this file is only the method, and it applies to any site.

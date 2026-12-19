@@ -8,6 +8,7 @@ Prints a JSON summary and, inside GitHub Actions, writes step outputs:
   dry_date      first date with no post scheduled
   needs_refill  "true" if days < cadence.refillThresholdDays
   below_min     "true" if days < quality.minRunwayDays  (watchdog threshold)
+In cadence.mode "gap" or "off" both are always false: there is no calendar to refill.
 Exit code is always 0 on success — thresholds are outputs, not failures.
 """
 from __future__ import annotations
@@ -50,10 +51,18 @@ def main() -> int:
         days = max(0, (latest - now).days)
         dry = max(latest + timedelta(days=1), now)
 
-    needs_refill = days < cfg["cadence"]["refillThresholdDays"]
-    below_min = days < cfg["quality"]["minRunwayDays"]
+    # cadence.mode gap/off (2026-12-19): there is no calendar to keep full. Posts come
+    # one at a time from Search Console gaps (or not at all), so an empty queue is the
+    # normal state and must never raise a refill or a runway alarm.
+    mode = cfg["cadence"].get("mode") or "calendar"
+    if mode in ("gap", "off"):
+        needs_refill = below_min = False
+    else:
+        needs_refill = days < cfg["cadence"]["refillThresholdDays"]
+        below_min = days < cfg["quality"]["minRunwayDays"]
 
     summary = {
+        "mode": mode,
         "posts": len(posts),
         "latest_post": latest.isoformat() if latest else None,
         "days": days,
